@@ -1,0 +1,252 @@
+openapi: 3.0.3
+info:
+  title: LLM Gateway API
+  version: 1.0.0
+  description: >
+    One REST API in front of several AI models. Checks the API key, rate limit
+    and budget, caches repeated prompts, routes to the best model for the chosen
+    mode, falls back when a model is down, and tracks token usage and cost.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/v1/chat:
+    post:
+      summary: Send a prompt (UC-1)
+      operationId: chat
+      parameters:
+        - $ref: '#/components/parameters/ApiKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+            example:
+              prompt: Hello
+              mode: CHEAPEST
+      responses:
+        '200':
+          description: Answer from a model or from the cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+              example:
+                answer: "[local-mock] Hello"
+                model: local-mock
+                promptTokens: 2
+                answerTokens: 5
+                cost: 0.0
+                cached: false
+                fallbackUsed: false
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/InvalidApiKey'
+        '402':
+          $ref: '#/components/responses/BudgetExceeded'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/AllModelsUnavailable'
+  /api/v1/usage:
+    get:
+      summary: View usage and cost for the caller's key (UC-5)
+      operationId: usage
+      parameters:
+        - $ref: '#/components/parameters/ApiKey'
+      responses:
+        '200':
+          description: Usage totals and a split per model
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageResponse'
+        '401':
+          $ref: '#/components/responses/InvalidApiKey'
+  /api/v1/models:
+    get:
+      summary: List models and whether each one is up
+      operationId: listModels
+      responses:
+        '200':
+          description: All models
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ModelInfo'
+  /api/v1/admin/models/{name}/status:
+    post:
+      summary: Mark a model up or down (UC-6)
+      operationId: setModelStatus
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+          example: claude-mock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusRequest'
+            example:
+              up: false
+      responses:
+        '200':
+          description: The model with its new status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelInfo'
+        '404':
+          description: No model with this name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  parameters:
+    ApiKey:
+      name: X-API-Key
+      in: header
+      required: true
+      schema:
+        type: string
+      example: key-alice
+  schemas:
+    Mode:
+      type: string
+      enum: [CHEAPEST, FASTEST, BEST]
+    ChatRequest:
+      type: object
+      required: [prompt, mode]
+      properties:
+        prompt:
+          type: string
+          minLength: 1
+          description: Must not be blank
+        mode:
+          $ref: '#/components/schemas/Mode'
+    ChatResponse:
+      type: object
+      required: [answer, model, promptTokens, answerTokens, cost, cached, fallbackUsed]
+      properties:
+        answer:
+          type: string
+        model:
+          type: string
+          example: local-mock
+        promptTokens:
+          type: integer
+        answerTokens:
+          type: integer
+        cost:
+          type: number
+          format: double
+          description: Dollars charged for this request (0 when cached)
+        cached:
+          type: boolean
+        fallbackUsed:
+          type: boolean
+          description: True when the first-ranked model was down
+    ModelUsage:
+      type: object
+      properties:
+        model:
+          type: string
+        requests:
+          type: integer
+        tokens:
+          type: integer
+        cost:
+          type: number
+          format: double
+    UsageResponse:
+      type: object
+      properties:
+        apiKey:
+          type: string
+        requests:
+          type: integer
+        totalTokens:
+          type: integer
+        totalCost:
+          type: number
+          format: double
+        budget:
+          type: number
+          format: double
+        perModel:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelUsage'
+    ModelInfo:
+      type: object
+      properties:
+        name:
+          type: string
+        costPer1k:
+          type: number
+          format: double
+        latencyMs:
+          type: integer
+        quality:
+          type: integer
+        up:
+          type: boolean
+    StatusRequest:
+      type: object
+      required: [up]
+      properties:
+        up:
+          type: boolean
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [INVALID_REQUEST, INVALID_API_KEY, BUDGET_EXCEEDED, RATE_LIMITED, ALL_MODELS_UNAVAILABLE, MODEL_NOT_FOUND]
+        message:
+          type: string
+  responses:
+    InvalidRequest:
+      description: Prompt is blank or mode is missing (AC-9)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: { code: INVALID_REQUEST, message: "prompt must not be blank" }
+    InvalidApiKey:
+      description: Missing or unknown API key (AC-2)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: { code: INVALID_API_KEY, message: "Unknown API key" }
+    BudgetExceeded:
+      description: The key has spent its budget (AC-7)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: { code: BUDGET_EXCEEDED, message: "Budget of $1.00 used" }
+    RateLimited:
+      description: Too many requests this minute (AC-3)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: { code: RATE_LIMITED, message: "Limit is 5 requests per minute" }
+    AllModelsUnavailable:
+      description: Every model is down (AC-6)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: { code: ALL_MODELS_UNAVAILABLE, message: "No model could answer" }

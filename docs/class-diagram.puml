@@ -1,0 +1,178 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+hide empty members
+left to right direction
+
+package "web" {
+  class ChatController {
+    +chat(apiKey: String, req: ChatRequest): ChatResponse
+  }
+  class UsageController {
+    +usage(apiKey: String): UsageResponse
+  }
+  class ModelAdminController {
+    +listModels(): List<ModelInfo>
+    +setStatus(name: String, req: StatusRequest)
+  }
+  class ApiExceptionHandler
+}
+
+package "application" {
+  class ChatService <<Facade>> {
+    +chat(apiKey: String, prompt: String, mode: Mode): ChatResult
+  }
+  class UsageService {
+    +usageFor(apiKey: String): UsageSummary
+  }
+  class UsageTracker
+  class ModelAdminService {
+    +setStatus(name: String, up: boolean)
+  }
+}
+
+package "domain" {
+  class GatewayRequest <<Builder>> {
+    -apiKey: String
+    -prompt: String
+    -mode: Mode
+    -account: Account
+    +builder(): Builder
+  }
+  enum Mode {
+    CHEAPEST
+    FASTEST
+    BEST
+  }
+  class Account {
+    -key: String
+    -requestsPerMinute: int
+    -budget: double
+    -spent: double
+  }
+
+  abstract class RequestHandler <<Chain of Responsibility>> {
+    -next: RequestHandler
+    +setNext(h: RequestHandler): RequestHandler
+    +handle(r: GatewayRequest): ChatResult
+  }
+  class ApiKeyHandler
+  class RateLimitHandler
+  class BudgetHandler
+  class CacheHandler
+  class RoutingHandler
+
+  interface RoutingStrategy <<Strategy>> {
+    +rank(models: List<LlmModel>): List<LlmModel>
+  }
+  class CheapestStrategy
+  class FastestStrategy
+  class BestQualityStrategy
+  class RoutingStrategyFactory <<Factory>> {
+    +forMode(mode: Mode): RoutingStrategy
+  }
+
+  interface LlmModel {
+    +name(): String
+    +costPer1k(): double
+    +latencyMs(): int
+    +quality(): int
+    +complete(prompt: String): ModelResult
+  }
+  class ModelResult {
+    -answer: String
+    -tokens: int
+    -cost: double
+  }
+
+  class UsageEvent
+  interface UsageListener <<Observer>> {
+    +onUsage(e: UsageEvent)
+  }
+  interface AccountStore <<port>> {
+    +find(key: String): Optional<Account>
+  }
+  interface ResponseCache <<port>> {
+    +get(key: String): Optional<ChatResult>
+    +put(key: String, r: ChatResult)
+  }
+  class UsagePublisher <<Subject>> {
+    +subscribe(l: UsageListener)
+    +publish(e: UsageEvent)
+  }
+}
+
+package "infrastructure" {
+  class ModelFactory <<Factory>> {
+    +createAll(): List<LlmModel>
+  }
+  class AvailabilityProxy <<Proxy>>
+  class MeteredModel <<Decorator>>
+  class ClaudeAdapter <<Adapter>>
+  class GptAdapter <<Adapter>>
+  class LocalAdapter <<Adapter>>
+  class ClaudeMockClient {
+    +sendMessage(text: String): String
+  }
+  class GptMockClient {
+    +createCompletion(input: String): String
+  }
+  class LocalMockClient {
+    +run(prompt: String): String
+  }
+  class ModelRegistry <<Singleton>> {
+    +isUp(name: String): boolean
+    +setUp(name: String, up: boolean)
+  }
+  class InMemoryAccountStore
+  class InMemoryResponseCache
+  class UsageLogger
+}
+
+ChatController --> ChatService
+UsageController --> UsageService
+ModelAdminController --> ModelAdminService
+
+ChatService --> GatewayRequest : builds
+ChatService --> RequestHandler : starts chain
+ChatService --> UsagePublisher : publishes
+
+RequestHandler <|-- ApiKeyHandler
+RequestHandler <|-- RateLimitHandler
+RequestHandler <|-- BudgetHandler
+RequestHandler <|-- CacheHandler
+RequestHandler <|-- RoutingHandler
+RequestHandler o-- RequestHandler : next
+
+RoutingHandler --> RoutingStrategyFactory
+RoutingStrategyFactory ..> RoutingStrategy : creates
+RoutingStrategy <|.. CheapestStrategy
+RoutingStrategy <|.. FastestStrategy
+RoutingStrategy <|.. BestQualityStrategy
+RoutingHandler --> LlmModel : tries in order
+
+LlmModel <|.. AvailabilityProxy
+LlmModel <|.. MeteredModel
+LlmModel <|.. ClaudeAdapter
+LlmModel <|.. GptAdapter
+LlmModel <|.. LocalAdapter
+AvailabilityProxy o-- LlmModel : wraps
+MeteredModel o-- LlmModel : wraps
+AvailabilityProxy --> ModelRegistry
+ClaudeAdapter --> ClaudeMockClient
+GptAdapter --> GptMockClient
+LocalAdapter --> LocalMockClient
+ModelFactory ..> AvailabilityProxy : creates
+
+UsagePublisher o-- UsageListener
+UsageListener <|.. UsageTracker
+UsageListener <|.. UsageLogger
+
+ApiKeyHandler --> AccountStore
+CacheHandler --> ResponseCache
+AccountStore <|.. InMemoryAccountStore
+ResponseCache <|.. InMemoryResponseCache
+ModelAdminService --> ModelRegistry
+UsageService --> UsageTracker
+@enduml

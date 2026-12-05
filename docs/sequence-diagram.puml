@@ -1,0 +1,73 @@
+@startuml
+skinparam sequenceMessageAlign center
+autonumber
+actor "Client app" as C
+participant ChatController as CTL
+participant "ChatService\n<<Facade>>" as SVC
+participant "ApiKeyHandler" as AK
+participant "RateLimitHandler" as RL
+participant "BudgetHandler" as BH
+participant "CacheHandler" as CH
+participant "RoutingHandler" as RH
+participant "RoutingStrategyFactory\n<<Factory>>" as RSF
+participant "AvailabilityProxy\n<<Proxy>>" as PX
+participant "MeteredModel\n<<Decorator>>" as MM
+participant "ClaudeAdapter\n<<Adapter>>" as AD
+participant "UsagePublisher\n<<Observer>>" as PUB
+
+C -> CTL : POST /api/v1/chat\nX-API-Key, {prompt, mode}
+CTL -> SVC : chat(apiKey, prompt, mode)
+SVC -> SVC : GatewayRequest.builder()...build()
+SVC -> AK : handle(request)
+
+alt unknown key
+  AK --> CTL : InvalidApiKeyException
+  CTL --> C : 401 INVALID_API_KEY
+else key valid
+  AK -> RL : next.handle(request)
+  alt over requests-per-minute
+    RL --> CTL : RateLimitedException
+    CTL --> C : 429 RATE_LIMITED
+  else under limit
+    RL -> BH : next.handle(request)
+    alt budget spent
+      BH --> CTL : BudgetExceededException
+      CTL --> C : 402 BUDGET_EXCEEDED
+    else budget left
+      BH -> CH : next.handle(request)
+      alt same prompt + mode cached
+        CH --> SVC : cached ChatResult (cost 0)
+      else not cached
+        CH -> RH : next.handle(request)
+        RH -> RSF : forMode(mode)
+        RSF --> RH : RoutingStrategy
+        RH -> RH : strategy.rank(models)
+        loop each model in ranked order
+          RH -> PX : complete(prompt)
+          alt model is down
+            PX --> RH : ModelUnavailableException\n(try next model, fallbackUsed = true)
+          else model is up
+            PX -> MM : complete(prompt)
+            MM -> AD : complete(prompt)
+            AD --> MM : answer
+            MM --> PX : ModelResult(answer, tokens, cost)
+            PX --> RH : ModelResult
+          end
+        end
+        alt no model answered
+          RH --> CTL : AllModelsUnavailableException
+          CTL --> C : 503 ALL_MODELS_UNAVAILABLE
+        else answered
+          RH --> CH : ChatResult
+          CH -> CH : cache.put(key, result)
+          CH --> SVC : ChatResult
+        end
+      end
+      SVC -> PUB : publish(UsageEvent)
+      PUB -> PUB : UsageTracker.onUsage()\nUsageLogger.onUsage()
+      SVC --> CTL : ChatResult
+      CTL --> C : 200 {answer, model, tokens, cost,\ncached, fallbackUsed}
+    end
+  end
+end
+@enduml

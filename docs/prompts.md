@@ -74,3 +74,18 @@ Then review all code in src/main for Clean Code smells: magic numbers (like the 
 Then create docs/refactoring.md with: a table (smell, file, before, after, why it is better), and 3 short before/after code snippets for the biggest changes.
 Append this prompt to docs/prompts.md as "Prompt 6 - Refactor".
 Commit with message "step 6: refactor for clean code + refactoring summary". Do not push.
+
+## Prompt 7 - README
+Step 7 - README. Run git log --oneline -5 and confirm the step 6 commit exists. Then create README.md at the project root with:
+1. Title and one-paragraph summary of the LLM Gateway
+2. Tech stack (Java 25, Spring Boot 4.2.0, Maven, JUnit 5)
+3. Setup: prerequisites, clone, ./mvnw clean test, ./mvnw spring-boot:run, port 8080
+4. Seed data: key-alice and key-bob with limits and budgets, the 3 mock models with cost/latency/quality
+5. API table: method, path, purpose, error codes. Link docs/openapi.yaml
+6. 5 copy-paste curl examples (models, chat, cached chat, usage, bad key)
+7. Architecture: the 4 layers and what each holds
+8. Design patterns table: pattern, class(es), why it is used (all 10)
+9. Testing: unit vs acceptance, how to run, total count
+10. Docs index linking docs/01-context-and-use-cases.md, the 3 puml diagrams, openapi.yaml, prompts.md, refactoring.md
+11. Video: placeholder line "Video: TBD"
+No emojis. Append this prompt to docs/prompts.md as "Prompt 7 - README". Commit "step 7: README with setup, API, patterns". Do not push.

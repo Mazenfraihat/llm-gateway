@@ -15,6 +15,16 @@ import java.util.List;
 @Component
 public class ModelFactory {
 
+    private static final double CLAUDE_COST_PER_1K = 0.003;
+    private static final int CLAUDE_LATENCY_MS = 200;
+    private static final int CLAUDE_QUALITY = 5;
+    private static final double GPT_COST_PER_1K = 0.010;
+    private static final int GPT_LATENCY_MS = 400;
+    private static final int GPT_QUALITY = 4;
+    private static final double LOCAL_COST_PER_1K = 0.000;
+    private static final int LOCAL_LATENCY_MS = 900;
+    private static final int LOCAL_QUALITY = 2;
+
     private final ModelRegistry registry;
     private final boolean simulateLatency;
 
@@ -25,9 +35,12 @@ public class ModelFactory {
 
     public List<LlmModel> createAll() {
         return List.of(
-                stack(new ClaudeAdapter(new ClaudeMockClient(200, simulateLatency), 0.003, 200, 5)),
-                stack(new GptAdapter(new GptMockClient(400, simulateLatency), 0.010, 400, 4)),
-                stack(new LocalAdapter(new LocalMockClient(900, simulateLatency), 0.000, 900, 2)));
+                stack(new ClaudeAdapter(new ClaudeMockClient(CLAUDE_LATENCY_MS, simulateLatency),
+                        CLAUDE_COST_PER_1K, CLAUDE_LATENCY_MS, CLAUDE_QUALITY)),
+                stack(new GptAdapter(new GptMockClient(GPT_LATENCY_MS, simulateLatency),
+                        GPT_COST_PER_1K, GPT_LATENCY_MS, GPT_QUALITY)),
+                stack(new LocalAdapter(new LocalMockClient(LOCAL_LATENCY_MS, simulateLatency),
+                        LOCAL_COST_PER_1K, LOCAL_LATENCY_MS, LOCAL_QUALITY)));
     }
 
     private LlmModel stack(LlmModel adapter) {

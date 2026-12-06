@@ -27,7 +27,11 @@ public class InMemoryAccountStore implements AccountStore {
 
     public void reset() {
         accounts.clear();
-        accounts.put("key-alice", new Account("key-alice", "Alice", 5, 1.00));
-        accounts.put("key-bob", new Account("key-bob", "Bob", 20, 5.00));
+        seed(new Account("key-alice", "Alice", 5, 1.00));
+        seed(new Account("key-bob", "Bob", 20, 5.00));
+    }
+
+    private void seed(Account account) {
+        accounts.put(account.getKey(), account);
     }
 }

@@ -17,7 +17,7 @@ public class UsageController {
     }
 
     @GetMapping
-    public UsageResponse usage(@RequestHeader(value = "X-API-Key", required = false) String apiKey) {
+    public UsageResponse usage(@RequestHeader(value = ApiHeaders.API_KEY, required = false) String apiKey) {
         return UsageResponse.from(service.usageFor(apiKey));
     }
 }

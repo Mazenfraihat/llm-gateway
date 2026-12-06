@@ -19,7 +19,7 @@ public class ChatController {
     }
 
     @PostMapping
-    public ChatResponse chat(@RequestHeader(value = "X-API-Key", required = false) String apiKey,
+    public ChatResponse chat(@RequestHeader(value = ApiHeaders.API_KEY, required = false) String apiKey,
                              @Valid @RequestBody ChatRequest request) {
         return ChatResponse.from(service.chat(apiKey, request.prompt(), request.mode()));
     }

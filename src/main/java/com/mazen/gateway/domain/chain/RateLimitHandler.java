@@ -12,11 +12,24 @@ import java.util.Map;
 
 public class RateLimitHandler extends RequestHandler {
 
-    private static final Duration WINDOW = Duration.ofMinutes(1);
+    private static final Duration RATE_LIMIT_WINDOW = Duration.ofMinutes(1);
+
+    private static class Window {
+
+        private final Instant start;
+        private int requests;
+
+        Window(Instant start) {
+            this.start = start;
+        }
+
+        boolean hasEnded(Instant now) {
+            return !now.isBefore(start.plus(RATE_LIMIT_WINDOW));
+        }
+    }
 
     private final Clock clock;
-    private final Map<String, Instant> windowStart = new HashMap<>();
-    private final Map<String, Integer> counts = new HashMap<>();
+    private final Map<String, Window> windows = new HashMap<>();
 
     public RateLimitHandler(Clock clock) {
         this.clock = clock;
@@ -24,22 +37,25 @@ public class RateLimitHandler extends RequestHandler {
 
     @Override
     public ChatResult handle(GatewayRequest request) {
-        String key = request.getAccount().getKey();
-        int limit = request.getAccount().getRequestsPerMinute();
-        registerRequest(key, limit);
+        registerRequest(request.getAccount().getKey(), request.getAccount().getRequestsPerMinute());
         return passOn(request);
     }
 
     private synchronized void registerRequest(String key, int limit) {
-        Instant now = clock.instant();
-        Instant start = windowStart.get(key);
-        if (start == null || !now.isBefore(start.plus(WINDOW))) {
-            windowStart.put(key, now);
-            counts.put(key, 0);
-        }
-        if (counts.get(key) >= limit) {
+        Window window = currentWindow(key);
+        if (window.requests >= limit) {
             throw new RateLimitedException(limit);
         }
-        counts.merge(key, 1, Integer::sum);
+        window.requests++;
+    }
+
+    private Window currentWindow(String key) {
+        Instant now = clock.instant();
+        Window window = windows.get(key);
+        if (window == null || window.hasEnded(now)) {
+            window = new Window(now);
+            windows.put(key, window);
+        }
+        return window;
     }
 }

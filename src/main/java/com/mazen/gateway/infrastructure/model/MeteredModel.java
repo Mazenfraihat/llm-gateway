@@ -3,32 +3,13 @@ package com.mazen.gateway.infrastructure.model;
 import com.mazen.gateway.domain.model.LlmModel;
 import com.mazen.gateway.domain.model.ModelResult;
 
-public class MeteredModel implements LlmModel {
+public class MeteredModel extends ModelDecorator {
 
-    private final LlmModel delegate;
+    private static final int CHARS_PER_TOKEN = 4;
+    private static final double TOKENS_PER_PRICE_UNIT = 1000.0;
 
     public MeteredModel(LlmModel delegate) {
-        this.delegate = delegate;
-    }
-
-    @Override
-    public String name() {
-        return delegate.name();
-    }
-
-    @Override
-    public double costPer1k() {
-        return delegate.costPer1k();
-    }
-
-    @Override
-    public int latencyMs() {
-        return delegate.latencyMs();
-    }
-
-    @Override
-    public int quality() {
-        return delegate.quality();
+        super(delegate);
     }
 
     @Override
@@ -36,11 +17,15 @@ public class MeteredModel implements LlmModel {
         ModelResult result = delegate.complete(prompt);
         int promptTokens = tokensFor(prompt);
         int answerTokens = tokensFor(result.answer());
-        double cost = (promptTokens + answerTokens) / 1000.0 * costPer1k();
-        return new ModelResult(result.model(), result.answer(), promptTokens, answerTokens, cost);
+        return new ModelResult(result.model(), result.answer(), promptTokens, answerTokens,
+                costFor(promptTokens + answerTokens));
     }
 
     private int tokensFor(String text) {
-        return (text.length() + 3) / 4;
+        return (text.length() + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN;
+    }
+
+    private double costFor(int tokens) {
+        return tokens / TOKENS_PER_PRICE_UNIT * costPer1k();
     }
 }

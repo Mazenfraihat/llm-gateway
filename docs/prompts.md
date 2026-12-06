@@ -67,3 +67,10 @@ Package com.mazen.gateway.web, matching docs/openapi.yaml exactly.
   one test method per AC named like ac1_cheapestUsesLocalMock. Use a controllable Clock for AC-3
   and reset state between tests. gateway.simulate-latency false in tests.
 - Run ./mvnw test until everything passes and show me the summary.
+
+## Prompt 6 - Refactor
+Step 6 - Refactor. First run: git tag before-refactor
+Then review all code in src/main for Clean Code smells: magic numbers (like the 4 chars per token and the 60 second window), long methods, duplicated code (especially error responses in ApiExceptionHandler), unclear names, and classes doing more than one job. List each smell with file and line, then fix them without changing behavior. No code comments. Run ./mvnw clean test after the fixes and keep all 75 tests passing.
+Then create docs/refactoring.md with: a table (smell, file, before, after, why it is better), and 3 short before/after code snippets for the biggest changes.
+Append this prompt to docs/prompts.md as "Prompt 6 - Refactor".
+Commit with message "step 6: refactor for clean code + refactoring summary". Do not push.

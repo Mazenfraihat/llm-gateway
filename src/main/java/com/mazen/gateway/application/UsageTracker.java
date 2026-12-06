@@ -31,17 +31,17 @@ public class UsageTracker implements UsageListener {
     public synchronized void onUsage(UsageEvent event) {
         int tokens = event.result().cached() ? 0 : event.result().totalTokens();
         double cost = event.result().cost();
-        add(perKey.computeIfAbsent(event.apiKey(), k -> new Totals()), tokens, cost);
-        Map<String, Totals> models = perKeyAndModel.computeIfAbsent(event.apiKey(), k -> new HashMap<>());
-        add(models.computeIfAbsent(event.result().model(), m -> new Totals()), tokens, cost);
+        add(perKey.computeIfAbsent(event.apiKey(), key -> new Totals()), tokens, cost);
+        Map<String, Totals> models = perKeyAndModel.computeIfAbsent(event.apiKey(), key -> new HashMap<>());
+        add(models.computeIfAbsent(event.result().model(), model -> new Totals()), tokens, cost);
         accounts.find(event.apiKey()).ifPresent(account -> account.addSpent(cost));
     }
 
     public synchronized UsageSummary summaryFor(String apiKey, double budget) {
         Totals totals = perKey.getOrDefault(apiKey, new Totals());
         List<ModelUsage> models = new ArrayList<>();
-        perKeyAndModel.getOrDefault(apiKey, Map.of()).forEach((model, t) ->
-                models.add(new ModelUsage(model, t.requests, t.tokens, t.cost)));
+        perKeyAndModel.getOrDefault(apiKey, Map.of()).forEach((model, modelTotals) ->
+                models.add(new ModelUsage(model, modelTotals.requests, modelTotals.tokens, modelTotals.cost)));
         return new UsageSummary(apiKey, totals.requests, totals.tokens, totals.cost, budget, models);
     }
 

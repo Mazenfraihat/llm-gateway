@@ -1,23 +1,14 @@
 package com.mazen.gateway.infrastructure.client;
 
-public class ClaudeMockClient {
+public class ClaudeMockClient extends MockVendorClient {
 
-    private final int latencyMs;
-    private final boolean simulateLatency;
+    public static final String MODEL_NAME = "claude-mock";
 
     public ClaudeMockClient(int latencyMs, boolean simulateLatency) {
-        this.latencyMs = latencyMs;
-        this.simulateLatency = simulateLatency;
+        super(MODEL_NAME, latencyMs, simulateLatency);
     }
 
     public String sendMessage(String text) {
-        if (simulateLatency) {
-            try {
-                Thread.sleep(latencyMs);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-        return "[claude-mock] " + text;
+        return reply(text);
     }
 }

@@ -3,7 +3,8 @@ package com.mazen.gateway.domain.usage;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-public class UsagePublisher {
+public class
+UsagePublisher {
 
     private final List<UsageListener> listeners = new CopyOnWriteArrayList<>();
 

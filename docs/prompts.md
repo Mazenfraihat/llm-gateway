@@ -89,3 +89,10 @@ Step 7 - README. Run git log --oneline -5 and confirm the step 6 commit exists. 
 10. Docs index linking docs/01-context-and-use-cases.md, the 3 puml diagrams, openapi.yaml, prompts.md, refactoring.md
 11. Video: placeholder line "Video: TBD"
 No emojis. Append this prompt to docs/prompts.md as "Prompt 7 - README". Commit "step 7: README with setup, API, patterns". Do not push.
+
+## Prompt 8 - Docs fixes
+Step 8 - Final docs fixes.
+1. In README.md replace <repository-url> with https://github.com/Mazenfraihat/llm-gateway.git
+2. Update docs/class-diagram.puml to match the refactored code: add MockModelAdapter (abstract, ClaudeAdapter/GptAdapter/LocalAdapter extend it), ModelDecorator (abstract, MeteredModel/AvailabilityProxy extend it), MockVendorClient (abstract, the 3 mock clients extend it). Keep everything else.
+3. Run brew install plantuml if plantuml is missing, then export all 3 .puml files in docs/ to PNG in docs/images/. In README.md under Docs, embed the 3 PNGs with ![](docs/images/...) above the links.
+Append this prompt to docs/prompts.md as "Prompt 8 - Docs fixes". Run ./mvnw clean test, commit "step 8: update class diagram, add diagram images", then git push.

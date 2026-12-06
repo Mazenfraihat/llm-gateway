@@ -107,11 +107,18 @@ package "infrastructure" {
   class ModelFactory <<Factory>> {
     +createAll(): List<LlmModel>
   }
+  abstract class ModelDecorator
   class AvailabilityProxy <<Proxy>>
   class MeteredModel <<Decorator>>
+  abstract class MockModelAdapter {
+    #callVendor(prompt: String): String
+  }
   class ClaudeAdapter <<Adapter>>
   class GptAdapter <<Adapter>>
   class LocalAdapter <<Adapter>>
+  abstract class MockVendorClient {
+    #reply(text: String): String
+  }
   class ClaudeMockClient {
     +sendMessage(text: String): String
   }
@@ -152,13 +159,17 @@ RoutingStrategy <|.. FastestStrategy
 RoutingStrategy <|.. BestQualityStrategy
 RoutingHandler --> LlmModel : tries in order
 
-LlmModel <|.. AvailabilityProxy
-LlmModel <|.. MeteredModel
-LlmModel <|.. ClaudeAdapter
-LlmModel <|.. GptAdapter
-LlmModel <|.. LocalAdapter
-AvailabilityProxy o-- LlmModel : wraps
-MeteredModel o-- LlmModel : wraps
+LlmModel <|.. ModelDecorator
+LlmModel <|.. MockModelAdapter
+ModelDecorator <|-- AvailabilityProxy
+ModelDecorator <|-- MeteredModel
+MockModelAdapter <|-- ClaudeAdapter
+MockModelAdapter <|-- GptAdapter
+MockModelAdapter <|-- LocalAdapter
+ModelDecorator o-- LlmModel : wraps
+MockVendorClient <|-- ClaudeMockClient
+MockVendorClient <|-- GptMockClient
+MockVendorClient <|-- LocalMockClient
 AvailabilityProxy --> ModelRegistry
 ClaudeAdapter --> ClaudeMockClient
 GptAdapter --> GptMockClient

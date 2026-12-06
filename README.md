@@ -14,7 +14,7 @@ The LLM Gateway is one REST API in front of several AI models. It checks the cal
 Prerequisites: JDK 25 and Git. Maven is not needed, the wrapper is included.
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Mazenfraihat/llm-gateway.git
 cd llm-gateway
 ./mvnw clean test
 ./mvnw spring-boot:run
@@ -129,6 +129,12 @@ Dependencies point inward: `web -> application -> domain <- infrastructure`.
 ```
 
 ## Docs
+
+![Use case diagram](docs/images/use-case-diagram.png)
+
+![Class diagram](docs/images/class-diagram.png)
+
+![Sequence diagram](docs/images/sequence-diagram.png)
 
 - [Context, requirements and use cases](docs/01-context-and-use-cases.md)
 - [Use case diagram](docs/use-case-diagram.puml)

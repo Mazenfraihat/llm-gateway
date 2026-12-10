@@ -144,4 +144,4 @@ Dependencies point inward: `web -> application -> domain <- infrastructure`.
 - [Prompts used with Claude Code](docs/prompts.md)
 - [Refactoring summary](docs/refactoring.md)
 
-Video: TBD
+Video: https://youtu.be/VEWCxfhH6o8
